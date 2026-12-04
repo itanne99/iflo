@@ -1,0 +1,117 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to iFLO",
+        "description": "Enter the phone number associated with your iFLO account to receive a one-time SMS verification code.",
+        "data": {
+          "phone_number": "Phone number"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate iFLO",
+        "description": "Your iFLO session has expired. Confirm your phone number to receive a new SMS verification code.",
+        "data": {
+          "phone_number": "Phone number"
+        }
+      },
+      "otp": {
+        "title": "Enter verification code",
+        "description": "Enter the SMS verification code sent to {phone_number}.",
+        "data": {
+          "otp": "Verification code"
+        }
+      }
+    },
+    "error": {
+      "invalid_phone": "Enter a valid phone number (at least 10 digits).",
+      "cannot_connect": "Unable to reach the iFLO cloud service.",
+      "otp_send_failed": "iFLO rejected the verification code request. Check the phone number and try again.",
+      "invalid_auth": "Invalid or expired verification code.",
+      "unknown": "Unexpected error occurred."
+    },
+    "abort": {
+      "already_configured": "This iFLO account is already configured.",
+      "reauth_successful": "Re-authentication succeeded."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "iFLO Options",
+        "data": {
+          "scan_interval": "Polling interval (seconds)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "connection_level": {
+        "name": "Wi-Fi signal"
+      },
+      "dispenses_remaining": {
+        "name": "Dispenses remaining"
+      },
+      "bottle_level": {
+        "name": "Bottle level"
+      },
+      "dispense_frequency": {
+        "name": "Dispense frequency"
+      },
+      "bottle_status": {
+        "name": "Bottle status"
+      },
+      "bottle_sensor_status": {
+        "name": "Bottle sensor status"
+      },
+      "issues_count": {
+        "name": "Issues count"
+      },
+      "last_connection": {
+        "name": "Last check-in"
+      },
+      "next_connection": {
+        "name": "Next check-in"
+      },
+      "last_dispense": {
+        "name": "Last dispense"
+      },
+      "next_dispense": {
+        "name": "Next dispense"
+      },
+      "protected_until": {
+        "name": "Protected until"
+      },
+      "wifi_ssid": {
+        "name": "Wi-Fi SSID"
+      },
+      "local_ip": {
+        "name": "Local IP address"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      },
+      "connection_issue": {
+        "name": "Connection issue"
+      },
+      "bottle_inserted": {
+        "name": "Bottle inserted"
+      },
+      "external_power": {
+        "name": "External power"
+      },
+      "boost_mode": {
+        "name": "Boost mode"
+      },
+      "schedule_synced": {
+        "name": "Schedule synced"
+      }
+    }
+  }
+}

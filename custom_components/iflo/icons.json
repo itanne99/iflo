@@ -1,0 +1,71 @@
+{
+  "entity": {
+    "sensor": {
+      "battery": {
+        "default": "mdi:battery"
+      },
+      "connection_level": {
+        "default": "mdi:wifi"
+      },
+      "dispenses_remaining": {
+        "default": "mdi:bottle-tonic-outline"
+      },
+      "bottle_level": {
+        "default": "mdi:cup-water"
+      },
+      "dispense_frequency": {
+        "default": "mdi:calendar-clock"
+      },
+      "bottle_status": {
+        "default": "mdi:bottle-tonic"
+      },
+      "bottle_sensor_status": {
+        "default": "mdi:radar"
+      },
+      "issues_count": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "last_connection": {
+        "default": "mdi:clock-check-outline"
+      },
+      "next_connection": {
+        "default": "mdi:clock-outline"
+      },
+      "last_dispense": {
+        "default": "mdi:water-check"
+      },
+      "next_dispense": {
+        "default": "mdi:water-sync"
+      },
+      "protected_until": {
+        "default": "mdi:shield-check-outline"
+      },
+      "wifi_ssid": {
+        "default": "mdi:wifi-settings"
+      },
+      "local_ip": {
+        "default": "mdi:ip-network"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "default": "mdi:alert-circle"
+      },
+      "connection_issue": {
+        "default": "mdi:wifi-alert"
+      },
+      "bottle_inserted": {
+        "default": "mdi:bottle-tonic-plus"
+      },
+      "external_power": {
+        "default": "mdi:power-plug"
+      },
+      "boost_mode": {
+        "default": "mdi:rocket-launch"
+      },
+      "schedule_synced": {
+        "default": "mdi:sync"
+      }
+    }
+  }
+}
