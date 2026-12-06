@@ -15,6 +15,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .api import get_device_issues, get_effective_dispenses_left
 from .coordinator import IfloConfigEntry, IfloCoordinator
 from .entity import IfloDeviceEntity
 
@@ -35,15 +36,29 @@ def _is_bottle_inserted(dev: dict[str, Any]) -> bool | None:
 
 
 def _problem_is_on(dev: dict[str, Any]) -> bool:
-    return bool((dev.get("issuesCount") or 0) > 0 or dev.get("hasConnectionIssue"))
+    return bool(
+        get_device_issues(dev)
+        or dev.get("hasConnectionIssue")
+        or dev.get("offlineTaskIssue")
+    )
 
 
 def _problem_attrs(dev: dict[str, Any]) -> dict[str, Any]:
-    issues = dev.get("issues")
+    issues = get_device_issues(dev)
     return {
-        "issues": list(issues) if isinstance(issues, list) else [],
-        "issues_count": dev.get("issuesCount") or 0,
+        "issues": issues,
+        "issues_count": len(issues),
     }
+
+
+def _is_running_low(dev: dict[str, Any]) -> bool | None:
+    issues = set(get_device_issues(dev))
+    if issues & {"BOTTLE_LAST_DISPENSE", "OFFLINE_BOTTLE_LAST_DISPENSE"}:
+        return True
+    left = get_effective_dispenses_left(dev)
+    if isinstance(left, (int, float)) and not isinstance(left, bool):
+        return left <= 1
+    return None
 
 
 BINARY_SENSOR_DESCRIPTIONS: tuple[IfloBinarySensorEntityDescription, ...] = (
@@ -65,6 +80,11 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[IfloBinarySensorEntityDescription, ...] = (
         key="bottle_inserted",
         translation_key="bottle_inserted",
         is_on_fn=_is_bottle_inserted,
+    ),
+    IfloBinarySensorEntityDescription(
+        key="running_low",
+        translation_key="running_low",
+        is_on_fn=_is_running_low,
     ),
     IfloBinarySensorEntityDescription(
         key="external_power",

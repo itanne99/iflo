@@ -57,6 +57,9 @@
       "bottle_inserted": {
         "default": "mdi:bottle-tonic-plus"
       },
+      "running_low": {
+        "default": "mdi:bottle-tonic-outline"
+      },
       "external_power": {
         "default": "mdi:power-plug"
       },

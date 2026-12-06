@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
+import json
 import logging
 import re
 from typing import Any
@@ -49,6 +50,33 @@ def parse_iso_datetime(value: Any) -> datetime | None:
         return datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def camel_to_snake(value: Any) -> str | None:
+    """Convert a camelCase or PascalCase string to snake_case."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", value.strip()).lower()
+
+
+def get_device_issues(dev: dict[str, Any]) -> list[str]:
+    """Return active device issue codes, ignoring stale backend counts."""
+    issues = dev.get("issues")
+    if isinstance(issues, list):
+        return [str(item) for item in issues]
+    return []
+
+
+def get_effective_dispenses_left(dev: dict[str, Any]) -> int | float | None:
+    """Return remaining dispenses, falling back to projected when offline."""
+    bottle = dev.get("bottle")
+    if not isinstance(bottle, dict):
+        return None
+    if "CHECK_DEVICE_CONNECTION" in get_device_issues(dev):
+        projected = bottle.get("projectedDispenseLeft")
+        if isinstance(projected, (int, float)) and not isinstance(projected, bool):
+            return projected
+    return bottle.get("dispenseLeft")
 
 
 @dataclass
@@ -158,15 +186,9 @@ class IfloApiClient:
         if not text:
             return {}
         try:
-            return await self._parse_json_text(text)
+            return json.loads(text)
         except ValueError as err:
             raise IfloApiError(f"Invalid JSON from iFLO API: {err}") from err
-
-    @staticmethod
-    async def _parse_json_text(text: str) -> Any:
-        import json
-
-        return json.loads(text)
 
     async def async_send_otp(self, phone_number: str) -> dict[str, Any]:
         """Request an SMS OTP code for the given phone number."""

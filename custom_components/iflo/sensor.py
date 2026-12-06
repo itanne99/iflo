@@ -16,7 +16,12 @@ from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import parse_iso_datetime
+from .api import (
+    camel_to_snake,
+    get_device_issues,
+    get_effective_dispenses_left,
+    parse_iso_datetime,
+)
 from .coordinator import IfloConfigEntry, IfloCoordinator
 from .entity import IfloDeviceEntity
 
@@ -36,7 +41,7 @@ def _get_bottle(dev: dict[str, Any]) -> dict[str, Any]:
 
 def _bottle_level(dev: dict[str, Any]) -> int | None:
     bottle = _get_bottle(dev)
-    left = bottle.get("dispenseLeft")
+    left = get_effective_dispenses_left(dev)
     size = bottle.get("size")
     if isinstance(left, (int, float)) and isinstance(size, (int, float)) and size > 0:
         return max(0, min(100, round((left / size) * 100)))
@@ -58,9 +63,8 @@ def _dispense_attrs(dev: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _issues_attrs(dev: dict[str, Any]) -> dict[str, Any]:
-    issues = dev.get("issues")
     return {
-        "issues": list(issues) if isinstance(issues, list) else [],
+        "issues": get_device_issues(dev),
         "offline_task_issue": dev.get("offlineTaskIssue"),
     }
 
@@ -87,7 +91,7 @@ SENSOR_DESCRIPTIONS: tuple[IfloSensorEntityDescription, ...] = (
         translation_key="dispenses_remaining",
         native_unit_of_measurement="dispenses",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda dev: _get_bottle(dev).get("dispenseLeft"),
+        value_fn=get_effective_dispenses_left,
         attrs_fn=_dispense_attrs,
     ),
     IfloSensorEntityDescription(
@@ -108,20 +112,20 @@ SENSOR_DESCRIPTIONS: tuple[IfloSensorEntityDescription, ...] = (
     IfloSensorEntityDescription(
         key="bottle_status",
         translation_key="bottle_status",
-        value_fn=lambda dev: dev.get("bottleStatus"),
+        value_fn=lambda dev: camel_to_snake(dev.get("bottleStatus")),
     ),
     IfloSensorEntityDescription(
         key="bottle_sensor_status",
         translation_key="bottle_sensor_status",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda dev: dev.get("bottleSensorStatus"),
+        value_fn=lambda dev: camel_to_snake(dev.get("bottleSensorStatus")),
     ),
     IfloSensorEntityDescription(
         key="issues_count",
         translation_key="issues_count",
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda dev: dev.get("issuesCount"),
+        value_fn=lambda dev: len(get_device_issues(dev)),
         attrs_fn=_issues_attrs,
     ),
     IfloSensorEntityDescription(

@@ -20,17 +20,19 @@ class IfloDeviceEntity(CoordinatorEntity[IfloCoordinator]):
         """Initialize the iFLO device entity."""
         super().__init__(coordinator)
         self._device_id = device_id
-        dev = coordinator.data.devices.get(device_id, {})
-        location_name = coordinator.data.device_location_names.get(device_id)
-        firmware = dev.get("firmwareVersion")
 
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, device_id)},
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Return dynamic device metadata so OTA firmware updates appear automatically."""
+        dev = self.device
+        firmware = dev.get("firmwareVersion")
+        return DeviceInfo(
+            identifiers={(DOMAIN, self._device_id)},
             manufacturer="iFLO",
             model="iFLO Smart AC Drain Line Cleaner",
-            name=str(dev.get("name") or f"iFLO {device_id}"),
+            name=str(dev.get("name") or f"iFLO {self._device_id}"),
             sw_version=str(firmware) if firmware else None,
-            suggested_area=location_name,
+            configuration_url="https://app.iflo.com",
         )
 
     @property

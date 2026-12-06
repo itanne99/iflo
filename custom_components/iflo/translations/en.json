@@ -32,7 +32,8 @@
     },
     "abort": {
       "already_configured": "This iFLO account is already configured.",
-      "reauth_successful": "Re-authentication succeeded."
+      "reauth_successful": "Re-authentication succeeded.",
+      "unique_id_mismatch": "The verified iFLO account does not match the configured account."
     }
   },
   "options": {
@@ -63,10 +64,20 @@
         "name": "Dispense frequency"
       },
       "bottle_status": {
-        "name": "Bottle status"
+        "name": "Bottle status",
+        "state": {
+          "activated": "Activated",
+          "not_activated": "Not activated"
+        }
       },
       "bottle_sensor_status": {
-        "name": "Bottle sensor status"
+        "name": "Bottle sensor status",
+        "state": {
+          "inserted": "Inserted",
+          "not_inserted": "Not inserted",
+          "inserted_not_synced": "Inserted (not synced)",
+          "empty": "Empty"
+        }
       },
       "issues_count": {
         "name": "Issues count"
@@ -102,6 +113,9 @@
       },
       "bottle_inserted": {
         "name": "Bottle inserted"
+      },
+      "running_low": {
+        "name": "Running low"
       },
       "external_power": {
         "name": "External power"

@@ -140,17 +140,20 @@ class IfloConfigFlow(ConfigFlow, domain=DOMAIN):
                 _LOGGER.exception("Unexpected error verifying iFLO OTP")
                 errors["base"] = "unknown"
             else:
+                unique_id = str(profile.get("id") or self._phone_number)
+                await self.async_set_unique_id(unique_id)
+
                 if self.source == SOURCE_REAUTH:
+                    reauth_entry = self._get_reauth_entry()
+                    self._abort_if_unique_id_mismatch()
                     return self.async_update_reload_and_abort(
-                        self._get_reauth_entry(),
+                        reauth_entry,
                         data_updates={
                             CONF_PHONE_NUMBER: self._phone_number,
                             CONF_ACCESS_TOKEN: token,
                         },
                     )
 
-                unique_id = str(profile.get("id") or self._phone_number)
-                await self.async_set_unique_id(unique_id)
                 self._abort_if_unique_id_configured()
 
                 label = profile.get("email") or self._phone_number

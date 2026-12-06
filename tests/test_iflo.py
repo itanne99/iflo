@@ -183,6 +183,35 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(state.device_location_names["dev-1"], "Main Home")
         self.assertEqual(state.devices["dev-2"]["bottle"]["dispenseLeft"], 6)
 
+    def test_camel_to_snake(self) -> None:
+        self.assertEqual(api.camel_to_snake("insertedNotSynced"), "inserted_not_synced")
+        self.assertEqual(api.camel_to_snake("notInserted"), "not_inserted")
+        self.assertEqual(api.camel_to_snake("activated"), "activated")
+        self.assertIsNone(api.camel_to_snake(None))
+        self.assertIsNone(api.camel_to_snake("  "))
+
+    def test_get_device_issues_ignores_stale_count(self) -> None:
+        self.assertEqual(api.get_device_issues({"issues": [], "issuesCount": 1}), [])
+        self.assertEqual(api.get_device_issues({"issues": None, "issuesCount": 1}), [])
+        self.assertEqual(
+            api.get_device_issues({"issues": ["BOTTLE_LAST_DISPENSE"]}),
+            ["BOTTLE_LAST_DISPENSE"],
+        )
+
+    def test_get_effective_dispenses_left(self) -> None:
+        normal = {
+            "issues": [],
+            "bottle": {"dispenseLeft": 5, "projectedDispenseLeft": 4},
+        }
+        self.assertEqual(api.get_effective_dispenses_left(normal), 5)
+
+        offline = {
+            "issues": ["CHECK_DEVICE_CONNECTION"],
+            "bottle": {"dispenseLeft": 5, "projectedDispenseLeft": 0},
+        }
+        self.assertEqual(api.get_effective_dispenses_left(offline), 0)
+        self.assertIsNone(api.get_effective_dispenses_left({"bottle": None}))
+
 
 class TestApiClient(unittest.IsolatedAsyncioTestCase):
     """Tests for IfloApiClient auth, polling, and error handling."""
@@ -253,12 +282,17 @@ class TestStaticAssets(unittest.TestCase):
 
         manifest = json.loads((PKG_DIR / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["domain"], "iflo")
+        self.assertEqual(manifest["version"], "0.1.1")
         self.assertEqual(manifest["iot_class"], "cloud_polling")
         self.assertTrue(manifest["config_flow"])
 
         strings = json.loads((PKG_DIR / "strings.json").read_text(encoding="utf-8"))
         en = json.loads((PKG_DIR / "translations/en.json").read_text(encoding="utf-8"))
         self.assertEqual(strings, en)
+        self.assertIn("unique_id_mismatch", strings["config"]["abort"])
+        self.assertIn("state", strings["entity"]["sensor"]["bottle_status"])
+        self.assertIn("state", strings["entity"]["sensor"]["bottle_sensor_status"])
+        self.assertIn("running_low", strings["entity"]["binary_sensor"])
 
         icons = json.loads((PKG_DIR / "icons.json").read_text(encoding="utf-8"))
         self.assertEqual(set(icons["entity"]["sensor"]), set(strings["entity"]["sensor"]))

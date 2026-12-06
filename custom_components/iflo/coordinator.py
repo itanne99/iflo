@@ -44,6 +44,7 @@ class IfloCoordinator(DataUpdateCoordinator[IfloState]):
             config_entry=entry,
             name=f"{DOMAIN}_coordinator",
             update_interval=timedelta(seconds=scan_interval),
+            always_update=False,
         )
         self.client = client
 
