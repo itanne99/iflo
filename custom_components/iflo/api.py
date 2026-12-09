@@ -17,6 +17,7 @@ from .const import API_BASE_URL
 _LOGGER = logging.getLogger(__name__)
 
 REQUEST_TIMEOUT = 15
+RETRY_DELAY = 3
 PAGE_LIMIT = 50
 
 
@@ -164,19 +165,46 @@ class IfloApiClient:
                 raise IfloAuthError("Missing iFLO access token")
             headers["x-access-token"] = self._access_token
 
-        try:
-            async with asyncio.timeout(REQUEST_TIMEOUT):
-                async with self._session.request(
+        # Retry idempotent GET requests once to absorb brief DNS/cloud blips.
+        attempts = 2 if method.upper() == "GET" else 1
+        for attempt in range(attempts):
+            try:
+                async with asyncio.timeout(REQUEST_TIMEOUT):
+                    async with self._session.request(
+                        method,
+                        url,
+                        json=json_body,
+                        params=params,
+                        headers=headers,
+                    ) as resp:
+                        text = await resp.text()
+                        status = resp.status
+            except (TimeoutError, aiohttp.ClientError) as err:
+                if attempt + 1 < attempts:
+                    _LOGGER.debug(
+                        "Transient error on %s %s (%s); retrying in %ss",
+                        method,
+                        path,
+                        err,
+                        RETRY_DELAY,
+                    )
+                    await asyncio.sleep(RETRY_DELAY)
+                    continue
+                raise IfloConnectionError(
+                    f"Error connecting to iFLO API: {err}"
+                ) from err
+
+            if status >= 500 and attempt + 1 < attempts:
+                _LOGGER.debug(
+                    "Transient HTTP %s on %s %s; retrying in %ss",
+                    status,
                     method,
-                    url,
-                    json=json_body,
-                    params=params,
-                    headers=headers,
-                ) as resp:
-                    text = await resp.text()
-                    status = resp.status
-        except (TimeoutError, aiohttp.ClientError) as err:
-            raise IfloConnectionError(f"Error connecting to iFLO API: {err}") from err
+                    path,
+                    RETRY_DELAY,
+                )
+                await asyncio.sleep(RETRY_DELAY)
+                continue
+            break
 
         if status in (401, 403):
             raise IfloAuthError(f"iFLO authentication failed (HTTP {status})")
