@@ -10,6 +10,7 @@ import struct
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
 import aiohttp
 
@@ -253,7 +254,8 @@ class TestApiClient(unittest.IsolatedAsyncioTestCase):
             }
         )
         client = api.IfloApiClient(session, access_token="valid-jwt")  # type: ignore[arg-type]
-        state = await client.async_fetch_state()
+        with patch.object(api, "RETRY_BACKOFF", 0):
+            state = await client.async_fetch_state()
         self.assertEqual(len(state.devices), 2)
         self.assertIn("dev-1", state.devices)
         self.assertIn("dev-2", state.devices)
@@ -271,6 +273,42 @@ class TestApiClient(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(api.IfloConnectionError):
             await client_err.async_send_otp("5551234567")
 
+    async def test_get_retries_once_on_transient_errors_and_post_does_not(self) -> None:
+        conn_calls = 0
+
+        def flaky_conn(*_args: object) -> tuple[int, object]:
+            nonlocal conn_calls
+            conn_calls += 1
+            if conn_calls == 1:
+                raise aiohttp.ClientConnectionError("dns timeout")
+            return (200, {"data": {"id": "user-1"}})
+
+        http_calls = 0
+
+        def flaky_500(*_args: object) -> tuple[int, object]:
+            nonlocal http_calls
+            http_calls += 1
+            if http_calls == 1:
+                return (502, "bad gateway")
+            return (200, {"data": {"id": "user-2"}})
+
+        with patch.object(api, "RETRY_BACKOFF", 0):
+            session_conn = _FakeSession({("GET", "/profile"): flaky_conn})
+            client_conn = api.IfloApiClient(session_conn, access_token="jwt")  # type: ignore[arg-type]
+            self.assertEqual((await client_conn.async_get_profile())["id"], "user-1")
+            self.assertEqual(len(session_conn.calls), 2)
+
+            session_500 = _FakeSession({("GET", "/profile"): flaky_500})
+            client_500 = api.IfloApiClient(session_500, access_token="jwt")  # type: ignore[arg-type]
+            self.assertEqual((await client_500.async_get_profile())["id"], "user-2")
+            self.assertEqual(len(session_500.calls), 2)
+
+            session_post = _FakeSession({("POST", "/send-otp"): (500, "server error")})
+            client_post = api.IfloApiClient(session_post)  # type: ignore[arg-type]
+            with self.assertRaises(api.IfloApiError):
+                await client_post.async_send_otp("5551234567")
+            self.assertEqual(len(session_post.calls), 1)
+
 
 class TestStaticAssets(unittest.TestCase):
     """Validate JSON files, translation parity, and brand PNG assets."""
@@ -282,7 +320,7 @@ class TestStaticAssets(unittest.TestCase):
 
         manifest = json.loads((PKG_DIR / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["domain"], "iflo")
-        self.assertEqual(manifest["version"], "0.1.1")
+        self.assertEqual(manifest["version"], "0.1.2")
         self.assertEqual(manifest["iot_class"], "cloud_polling")
         self.assertTrue(manifest["config_flow"])
 
