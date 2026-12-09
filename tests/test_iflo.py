@@ -10,6 +10,7 @@ import struct
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
 import aiohttp
 
@@ -253,7 +254,8 @@ class TestApiClient(unittest.IsolatedAsyncioTestCase):
             }
         )
         client = api.IfloApiClient(session, access_token="valid-jwt")  # type: ignore[arg-type]
-        state = await client.async_fetch_state()
+        with patch.object(api, "RETRY_DELAY", 0):
+            state = await client.async_fetch_state()
         self.assertEqual(len(state.devices), 2)
         self.assertIn("dev-1", state.devices)
         self.assertIn("dev-2", state.devices)
@@ -270,6 +272,43 @@ class TestApiClient(unittest.IsolatedAsyncioTestCase):
         client_err = api.IfloApiClient(session_err)  # type: ignore[arg-type]
         with self.assertRaises(api.IfloConnectionError):
             await client_err.async_send_otp("5551234567")
+        self.assertEqual(len(session_err.calls), 1)
+
+    async def test_retry_transient_get_errors(self) -> None:
+        net_attempts = 0
+
+        def flaky_dns(*_args: object) -> tuple[int, object]:
+            nonlocal net_attempts
+            net_attempts += 1
+            if net_attempts == 1:
+                raise aiohttp.ClientConnectionError("dns timeout")
+            return (200, {"data": {"id": "user-1"}})
+
+        http_attempts = 0
+
+        def flaky_5xx(*_args: object) -> tuple[int, object]:
+            nonlocal http_attempts
+            http_attempts += 1
+            if http_attempts == 1:
+                return (502, "bad gateway")
+            return (200, {"data": SAMPLE_LOCATIONS})
+
+        session = _FakeSession(
+            {
+                ("GET", "/profile"): flaky_dns,
+                ("GET", "/locations"): flaky_5xx,
+                ("GET", "/shared-locations"): (200, {"data": []}),
+            }
+        )
+        client = api.IfloApiClient(session, access_token="valid-jwt")  # type: ignore[arg-type]
+        with patch.object(api, "RETRY_DELAY", 0):
+            profile = await client.async_get_profile()
+            state = await client.async_fetch_state()
+
+        self.assertEqual(profile["id"], "user-1")
+        self.assertEqual(net_attempts, 2)
+        self.assertEqual(len(state.devices), 2)
+        self.assertEqual(http_attempts, 2)
 
 
 class TestStaticAssets(unittest.TestCase):
@@ -282,7 +321,7 @@ class TestStaticAssets(unittest.TestCase):
 
         manifest = json.loads((PKG_DIR / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["domain"], "iflo")
-        self.assertEqual(manifest["version"], "0.1.1")
+        self.assertEqual(manifest["version"], "0.1.2")
         self.assertEqual(manifest["iot_class"], "cloud_polling")
         self.assertTrue(manifest["config_flow"])
 
