@@ -180,18 +180,19 @@ class IfloApiClient:
                         text = await resp.text()
                         status = resp.status
             except (TimeoutError, aiohttp.ClientError) as err:
+                detail = str(err) or type(err).__name__
                 if attempt + 1 < attempts:
                     _LOGGER.debug(
                         "Transient error on %s %s (%s); retrying in %ss",
                         method,
                         path,
-                        err,
+                        detail,
                         RETRY_DELAY,
                     )
                     await asyncio.sleep(RETRY_DELAY)
                     continue
                 raise IfloConnectionError(
-                    f"Error connecting to iFLO API: {err}"
+                    f"Error connecting to iFLO API: {detail}"
                 ) from err
 
             if status >= 500 and attempt + 1 < attempts:

@@ -274,6 +274,13 @@ class TestApiClient(unittest.IsolatedAsyncioTestCase):
             await client_err.async_send_otp("5551234567")
         self.assertEqual(len(session_err.calls), 1)
 
+        session_timeout = _FakeSession({("GET", "/profile"): TimeoutError()})
+        client_timeout = api.IfloApiClient(session_timeout, access_token="valid-jwt")  # type: ignore[arg-type]
+        with patch.object(api, "RETRY_DELAY", 0):
+            with self.assertRaises(api.IfloConnectionError) as ctx:
+                await client_timeout.async_get_profile()
+        self.assertIn("TimeoutError", str(ctx.exception))
+
     async def test_retry_transient_get_errors(self) -> None:
         net_attempts = 0
 
@@ -321,7 +328,7 @@ class TestStaticAssets(unittest.TestCase):
 
         manifest = json.loads((PKG_DIR / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["domain"], "iflo")
-        self.assertEqual(manifest["version"], "0.1.2")
+        self.assertEqual(manifest["version"], "0.1.3")
         self.assertEqual(manifest["iot_class"], "cloud_polling")
         self.assertTrue(manifest["config_flow"])
 
